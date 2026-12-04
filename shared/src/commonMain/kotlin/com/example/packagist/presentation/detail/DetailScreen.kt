@@ -38,6 +38,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun DetailScreen(
     state: DetailUiState,
+    isFavorite: Boolean,
     availableDependencies: Set<String>,
     onBackClick: () -> Unit,
     onFavoriteClick: () -> Unit,
@@ -82,6 +83,7 @@ fun DetailScreen(
 
             is DetailUiState.Success -> SuccessContent(
                 state = state,
+                isFavorite = isFavorite,
                 availableDependencies = availableDependencies,
                 onFavoriteClick = onFavoriteClick,
                 onDependencyClick = onDependencyClick
@@ -93,6 +95,7 @@ fun DetailScreen(
 @Composable
 private fun SuccessContent(
     state: DetailUiState.Success,
+    isFavorite: Boolean,
     availableDependencies: Set<String>,
     onFavoriteClick: () -> Unit,
     onDependencyClick: (String) -> Unit
@@ -108,7 +111,7 @@ private fun SuccessContent(
     TextButton(onClick = onFavoriteClick) {
         Text(
             text = stringResource(
-                if (state.isFavorite) {
+                if (isFavorite) {
                     Res.string.remove_favorite
                 } else {
                     Res.string.add_favorite

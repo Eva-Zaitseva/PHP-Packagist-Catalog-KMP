@@ -187,6 +187,7 @@ fun App(
 
                             entry<PackageRoute.Details> { route ->
                                 val currentState by catalogViewModel.state.collectAsStateWithLifecycle()
+                                val favoriteNames by catalogViewModel.favoriteNames.collectAsStateWithLifecycle()
                                 val detailViewModel: DetailViewModel = viewModel(
                                     key = route.packageName,
                                     factory = viewModelFactory {
@@ -199,6 +200,7 @@ fun App(
 
                                 DetailScreen(
                                     state = detailState,
+                                    isFavorite = route.packageName in favoriteNames,
                                     availableDependencies = availableDependencies(currentState),
                                     onBackClick = {
                                         if (backStack.size > 1) {
@@ -210,7 +212,6 @@ fun App(
                                             ?.packageInfo
                                         if (packageInfo != null) {
                                             catalogViewModel.onFavoriteClick(packageInfo)
-                                            detailViewModel.setFavorite(!detailState.isFavorite())
                                         }
                                     },
                                     onDependencyClick = { dependencyName ->
@@ -240,9 +241,6 @@ private fun availableDependencies(state: CatalogUiState): Set<String> =
         ?.map { it.name }
         ?.toSet()
         .orEmpty()
-
-private fun DetailUiState.isFavorite(): Boolean =
-    this is DetailUiState.Success && isFavorite
 
 @Composable
 private fun SettingsBar(

@@ -19,8 +19,7 @@ sealed interface DetailUiState {
 
     data class Success(
         val packageInfo: PackageUiModel,
-        val dependencies: List<DependencyUiModel>,
-        val isFavorite: Boolean
+        val dependencies: List<DependencyUiModel>
     ) : DetailUiState
 }
 
@@ -37,8 +36,6 @@ class DetailViewModel(
     private val _state = MutableStateFlow<DetailUiState>(DetailUiState.Loading)
     val state: StateFlow<DetailUiState> = _state.asStateFlow()
 
-    private var loadedPackage: com.example.packagist.model.PhpPackage? = null
-
     init {
         load()
     }
@@ -49,16 +46,14 @@ class DetailViewModel(
             suspendRunCatching { packageRepository.packageDetails(packageName) }
                 .onSuccess { packageInfo ->
                     if (packageInfo == null) {
-                        _state.value = DetailUiState.Error(nullResultMessage)
+                        _state.value = DetailUiState.Error(NOT_FOUND_MESSAGE)
                         return@onSuccess
                     }
-                    loadedPackage = packageInfo
                     _state.value = DetailUiState.Success(
                         packageInfo = packageInfo.toUiModel(),
                         dependencies = packageInfo.require
                             .filterKeys { it != PHP_PLATFORM_DEPENDENCY }
-                            .map { (name, constraint) -> DependencyUiModel(name, constraint) },
-                        isFavorite = isFavorite
+                            .map { (name, constraint) -> DependencyUiModel(name, constraint) }
                     )
                 }
                 .onFailure { error ->
@@ -67,16 +62,8 @@ class DetailViewModel(
         }
     }
 
-    fun setFavorite(isFavorite: Boolean) {
-        this.isFavorite = isFavorite
-        val current = _state.value as? DetailUiState.Success ?: return
-        _state.value = current.copy(isFavorite = isFavorite)
-    }
-
-    private var isFavorite: Boolean = false
-
     private companion object {
         const val PHP_PLATFORM_DEPENDENCY = "php"
-        const val nullResultMessage = "Package not found"
+        const val NOT_FOUND_MESSAGE = "Package not found"
     }
 }

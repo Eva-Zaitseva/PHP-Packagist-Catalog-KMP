@@ -34,6 +34,8 @@ class CatalogViewModel(
     private val _favoriteItems = MutableStateFlow<List<PackageUiModel>>(emptyList())
     val favoriteItems: StateFlow<List<PackageUiModel>> = _favoriteItems.asStateFlow()
 
+    val favoriteNames: StateFlow<Set<String>> = favorites.asStateFlow()
+
     init {
         observeSearch()
         viewModelScope.launch {
