@@ -14,7 +14,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.packagist.model.PhpPackage
+import com.example.packagist.presentation.model.PackageUiModel
 import com.example.packagist.resources.Res
 import com.example.packagist.resources.add_favorite
 import com.example.packagist.resources.downloads
@@ -25,7 +25,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun PackageCard(
-    phpPackage: PhpPackage,
+    packageInfo: PackageUiModel,
     isFavorite: Boolean,
     onPackageClick: () -> Unit,
     onFavoriteClick: () -> Unit
@@ -42,8 +42,9 @@ fun PackageCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = phpPackage.name,
+                    text = packageInfo.name,
                     style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
 
@@ -62,37 +63,29 @@ fun PackageCard(
             }
 
             Text(
-                text = phpPackage.description,
-                style = MaterialTheme.typography.bodyMedium
+                text = packageInfo.description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
             )
 
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
                 text = stringResource(
-                    Res.string.version,
-                    phpPackage.version
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.secondary
-            )
-
-            Text(
-                text = stringResource(
                     Res.string.downloads,
-                    phpPackage.downloads
+                    packageInfo.downloads
                 ),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.secondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Text(
                 text = stringResource(
                     Res.string.stars,
-                    phpPackage.stars
+                    packageInfo.stars
                 ),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.secondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

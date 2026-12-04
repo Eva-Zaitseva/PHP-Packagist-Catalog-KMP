@@ -1,24 +1,24 @@
 package com.example.packagist.presentation.catalog
 
-import com.example.packagist.model.PhpPackage
+import com.example.packagist.presentation.model.PackageUiModel
 
-data class CatalogUiState(
-    val packages: List<PhpPackage> = emptyList(),
-    val searchQuery: String = "",
-    val favoritePackageNames: Set<String> = emptySet()
-) {
-    val filteredPackages: List<PhpPackage>
-        get() = packages.filter { phpPackage ->
-            phpPackage.name.contains(searchQuery, ignoreCase = true) ||
-                    phpPackage.description.contains(searchQuery, ignoreCase = true)
-        }
+sealed interface CatalogUiState {
 
-    val favoritePackages: List<PhpPackage>
-        get() = packages.filter { phpPackage ->
-            phpPackage.name in favoritePackageNames
-        }
+    data object Loading : CatalogUiState
 
-    fun isFavorite(packageName: String): Boolean {
-        return packageName in favoritePackageNames
+    data class Error(val message: String) : CatalogUiState
+
+    data class Success(
+        val query: String,
+        val items: List<PackageUiModel>,
+        val total: Int,
+        val hasMore: Boolean,
+        val isLoadingMore: Boolean = false,
+        val loadMoreFailed: Boolean = false,
+        val favoritePackageNames: Set<String> = emptySet()
+    ) : CatalogUiState {
+
+        fun isFavorite(packageName: String): Boolean =
+            packageName in favoritePackageNames
     }
 }
