@@ -79,6 +79,7 @@ kotlin {
         }
         getByName("desktopMain").dependencies {
             implementation(libs.ktor.client.cio)
+            implementation(libs.kotlinx.coroutines.swing)
         }
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.testRunner)
