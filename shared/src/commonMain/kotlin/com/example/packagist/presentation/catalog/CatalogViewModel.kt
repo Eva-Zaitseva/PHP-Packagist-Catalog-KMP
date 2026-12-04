@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.packagist.core.suspendRunCatching
 import com.example.packagist.domain.repository.PackageRepository
+import com.example.packagist.presentation.model.PackageUiModel
 import com.example.packagist.presentation.model.toUiModel
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +20,6 @@ class CatalogViewModel(
     private val packageRepository: PackageRepository
 ) : ViewModel() {
 
-    private val query = MutableStateFlow("")
     private val favorites = MutableStateFlow<Set<String>>(emptySet())
     private val loadMoreMutex = Mutex()
     private val nextPage = MutableStateFlow(FIRST_PAGE)
@@ -30,6 +30,9 @@ class CatalogViewModel(
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _favoriteItems = MutableStateFlow<List<PackageUiModel>>(emptyList())
+    val favoriteItems: StateFlow<List<PackageUiModel>> = _favoriteItems.asStateFlow()
 
     init {
         observeSearch()
@@ -97,12 +100,14 @@ class CatalogViewModel(
         }
     }
 
-    fun onFavoriteClick(packageName: String) {
+    fun onFavoriteClick(packageInfo: PackageUiModel) {
         val current = favorites.value
-        favorites.value = if (packageName in current) {
-            current - packageName
+        if (packageInfo.name in current) {
+            favorites.value = current - packageInfo.name
+            _favoriteItems.value = _favoriteItems.value.filterNot { it.name == packageInfo.name }
         } else {
-            current + packageName
+            favorites.value = current + packageInfo.name
+            _favoriteItems.value = _favoriteItems.value + packageInfo
         }
     }
 

@@ -45,7 +45,7 @@ fun CatalogScreen(
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     onPackageClick: (PackageUiModel) -> Unit,
-    onFavoriteClick: (String) -> Unit,
+    onFavoriteClick: (PackageUiModel) -> Unit,
     onFavoritesClick: () -> Unit,
     onLoadMore: () -> Unit,
     onRetry: () -> Unit
@@ -149,7 +149,7 @@ private fun SuccessContent(
     state: CatalogUiState.Success,
     listState: androidx.compose.foundation.lazy.LazyListState,
     onPackageClick: (PackageUiModel) -> Unit,
-    onFavoriteClick: (String) -> Unit,
+    onFavoriteClick: (PackageUiModel) -> Unit,
     onLoadMore: () -> Unit
 ) {
     Text(
@@ -202,7 +202,7 @@ private fun SuccessContent(
                 packageInfo = packageInfo,
                 isFavorite = state.isFavorite(packageInfo.name),
                 onPackageClick = { onPackageClick(packageInfo) },
-                onFavoriteClick = { onFavoriteClick(packageInfo.name) }
+                onFavoriteClick = { onFavoriteClick(packageInfo) }
             )
         }
 

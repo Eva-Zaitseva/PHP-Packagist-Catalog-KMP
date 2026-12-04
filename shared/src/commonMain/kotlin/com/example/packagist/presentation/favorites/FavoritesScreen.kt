@@ -29,7 +29,7 @@ fun FavoritesScreen(
     favoritePackages: List<PackageUiModel>,
     onBackClick: () -> Unit,
     onPackageClick: (PackageUiModel) -> Unit,
-    onFavoriteClick: (String) -> Unit
+    onFavoriteClick: (PackageUiModel) -> Unit
 ) {
     val listState = rememberLazyListState()
 
@@ -72,7 +72,7 @@ fun FavoritesScreen(
                         packageInfo = packageInfo,
                         isFavorite = true,
                         onPackageClick = { onPackageClick(packageInfo) },
-                        onFavoriteClick = { onFavoriteClick(packageInfo.name) }
+                        onFavoriteClick = { onFavoriteClick(packageInfo) }
                     )
                 }
             }
