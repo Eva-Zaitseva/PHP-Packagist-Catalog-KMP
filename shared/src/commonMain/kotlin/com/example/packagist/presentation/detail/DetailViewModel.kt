@@ -15,12 +15,17 @@ sealed interface DetailUiState {
 
     data object Loading : DetailUiState
 
-    data class Error(val message: String) : DetailUiState
+    data class Error(val error: DetailError) : DetailUiState
 
     data class Success(
         val packageInfo: PackageUiModel,
         val dependencies: List<DependencyUiModel>
     ) : DetailUiState
+}
+
+enum class DetailError {
+    NOT_FOUND,
+    LOAD_FAILED
 }
 
 data class DependencyUiModel(
@@ -46,7 +51,7 @@ class DetailViewModel(
             suspendRunCatching { packageRepository.packageDetails(packageName) }
                 .onSuccess { packageInfo ->
                     if (packageInfo == null) {
-                        _state.value = DetailUiState.Error(NOT_FOUND_MESSAGE)
+                        _state.value = DetailUiState.Error(DetailError.NOT_FOUND)
                         return@onSuccess
                     }
                     _state.value = DetailUiState.Success(
@@ -56,14 +61,13 @@ class DetailViewModel(
                             .map { (name, constraint) -> DependencyUiModel(name, constraint) }
                     )
                 }
-                .onFailure { error ->
-                    _state.value = DetailUiState.Error(error.message.orEmpty())
+                .onFailure {
+                    _state.value = DetailUiState.Error(DetailError.LOAD_FAILED)
                 }
         }
     }
 
     private companion object {
         const val PHP_PLATFORM_DEPENDENCY = "php"
-        const val NOT_FOUND_MESSAGE = "Package not found"
     }
 }

@@ -32,6 +32,7 @@ import com.example.packagist.presentation.model.PackageUiModel
 import com.example.packagist.resources.Res
 import com.example.packagist.resources.catalog_title
 import com.example.packagist.resources.favorites
+import com.example.packagist.resources.load_error
 import com.example.packagist.resources.nothing_found
 import com.example.packagist.resources.package_count
 import com.example.packagist.resources.retry
@@ -94,8 +95,7 @@ fun CatalogScreen(
         when (state) {
             CatalogUiState.Loading -> LoadingContent()
 
-            is CatalogUiState.Error -> ErrorContent(
-                message = state.message,
+            CatalogUiState.Error -> ErrorContent(
                 onRetry = onRetry
             )
 
@@ -122,7 +122,6 @@ private fun LoadingContent() {
 
 @Composable
 private fun ErrorContent(
-    message: String,
     onRetry: () -> Unit
 ) {
     Column(
@@ -131,7 +130,7 @@ private fun ErrorContent(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = message,
+            text = stringResource(Res.string.load_error),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onBackground
         )

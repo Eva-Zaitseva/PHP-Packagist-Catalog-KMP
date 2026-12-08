@@ -29,6 +29,8 @@ import com.example.packagist.resources.downloads
 import com.example.packagist.resources.no_dependencies
 import com.example.packagist.resources.open_package
 import com.example.packagist.resources.package_information
+import com.example.packagist.resources.package_details_not_found
+import com.example.packagist.resources.load_error
 import com.example.packagist.resources.remove_favorite
 import com.example.packagist.resources.retry
 import com.example.packagist.resources.stars
@@ -71,13 +73,20 @@ fun DetailScreen(
 
             is DetailUiState.Error -> Column {
                 Text(
-                    text = state.message,
+                    text = stringResource(
+                        when (state.error) {
+                            DetailError.NOT_FOUND -> Res.string.package_details_not_found
+                            DetailError.LOAD_FAILED -> Res.string.load_error
+                        }
+                    ),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground
                 )
 
-                TextButton(onClick = onRetry) {
-                    Text(stringResource(Res.string.retry))
+                if (state.error == DetailError.LOAD_FAILED) {
+                    TextButton(onClick = onRetry) {
+                        Text(stringResource(Res.string.retry))
+                    }
                 }
             }
 

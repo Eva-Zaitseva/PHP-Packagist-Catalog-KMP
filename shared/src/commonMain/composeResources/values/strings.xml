@@ -25,6 +25,8 @@
     <string name="no_dependencies">У этого пакета нет указанных зависимостей.</string>
     <string name="open_package">Открыть пакет</string>
     <string name="package_not_found">Нет в тестовом каталоге</string>
+    <string name="package_details_not_found">Пакет не найден</string>
+    <string name="load_error">Не удалось загрузить данные. Проверьте подключение и попробуйте ещё раз.</string>
 
     <string name="theme_setting">Тема</string>
     <string name="theme_system">Системная</string>

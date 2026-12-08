@@ -6,7 +6,7 @@ sealed interface CatalogUiState {
 
     data object Loading : CatalogUiState
 
-    data class Error(val message: String) : CatalogUiState
+    data object Error : CatalogUiState
 
     data class Success(
         val query: String,

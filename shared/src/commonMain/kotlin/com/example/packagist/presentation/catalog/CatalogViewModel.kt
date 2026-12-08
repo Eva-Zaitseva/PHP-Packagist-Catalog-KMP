@@ -132,8 +132,8 @@ class CatalogViewModel(
                     favoritePackageNames = favorites.value
                 )
             }
-            .onFailure { error ->
-                _state.value = CatalogUiState.Error(error.message.orEmpty())
+            .onFailure {
+                _state.value = CatalogUiState.Error
             }
     }
 
