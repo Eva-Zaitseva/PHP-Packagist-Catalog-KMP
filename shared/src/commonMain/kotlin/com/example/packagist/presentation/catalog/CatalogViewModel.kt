@@ -43,12 +43,25 @@ class CatalogViewModel(
     val favoriteNames: StateFlow<Set<String>> = favorites.asStateFlow()
 
     init {
+        restoreCache()
         observeSearch()
         viewModelScope.launch {
             favorites.collect { names ->
                 updateSuccess { it.copy(favoritePackageNames = names) }
             }
         }
+    }
+
+    private fun restoreCache() {
+        val cached = readCache() ?: return
+        _state.value = CatalogUiState.Success(
+            query = cached.query,
+            items = cached.items,
+            total = cached.total,
+            hasMore = true,
+            isFromCache = true,
+            favoritePackageNames = favorites.value
+        )
     }
 
     @OptIn(FlowPreview::class)
@@ -135,27 +148,52 @@ class CatalogViewModel(
         }
     }
 
+    private fun readCache(): CatalogCache? =
+        runCatching {
+            storage.getString(StorageKeys.CATALOG_CACHE)
+                ?.let { json.decodeFromString<CatalogCache>(it) }
+                ?.takeIf { it.items.isNotEmpty() }
+        }.getOrNull()
+
+    private fun saveCache(query: String, items: List<PackageUiModel>, total: Int) {
+        runCatching {
+            storage.putString(
+                StorageKeys.CATALOG_CACHE,
+                json.encodeToString(CatalogCache(query, items, total))
+            )
+        }
+    }
+
     private fun updateSuccess(transform: (CatalogUiState.Success) -> CatalogUiState.Success) {
         val current = _state.value as? CatalogUiState.Success ?: return
         _state.value = transform(current)
     }
 
     private suspend fun loadFirstPage(value: String) {
-        _state.value = CatalogUiState.Loading
+        val cached = (_state.value as? CatalogUiState.Success)?.takeIf { it.query == value }
+        if (cached == null) {
+            _state.value = CatalogUiState.Loading
+        }
+
         suspendRunCatching { packageRepository.loadPage(value, FIRST_PAGE) }
             .onSuccess { packagePage ->
                 nextPage.value = FIRST_PAGE + 1
                 hasMore.value = packagePage.items.isNotEmpty()
+
+                val items = packagePage.items.map { packageInfo -> packageInfo.toUiModel() }
+                saveCache(value, items, packagePage.total)
+
                 _state.value = CatalogUiState.Success(
                     query = value,
-                    items = packagePage.items.map { packageInfo -> packageInfo.toUiModel() },
+                    items = items,
                     total = packagePage.total,
                     hasMore = hasMore.value,
                     favoritePackageNames = favorites.value
                 )
             }
             .onFailure {
-                _state.value = CatalogUiState.Error
+                val sameQuery = (_state.value as? CatalogUiState.Success)?.takeIf { it.query == value }
+                _state.value = sameQuery?.copy(hasError = true) ?: CatalogUiState.Error
             }
     }
 
