@@ -4,6 +4,7 @@ package com.example.packagist
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,6 +45,7 @@ import com.example.packagist.presentation.detail.DetailScreen
 import com.example.packagist.presentation.detail.DetailUiState
 import com.example.packagist.presentation.detail.DetailViewModel
 import com.example.packagist.presentation.favorites.FavoritesScreen
+import com.example.packagist.presentation.navigation.ListDetailSceneStrategy
 import com.example.packagist.presentation.navigation.PackageRoute
 import com.example.packagist.presentation.theme.AppTheme
 import com.example.packagist.resources.Res
@@ -143,16 +145,32 @@ fun App(
                 )
 
                 Box(modifier = Modifier.weight(1f)) {
-                    NavDisplay(
-                        backStack = backStack,
-                        onBack = {
-                            if (backStack.size > 1) {
-                                backStack.removeAt(backStack.lastIndex)
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                        val isWide = maxWidth >= WIDE_LAYOUT_MIN_WIDTH
+                        val sceneStrategies = remember(isWide) {
+                            if (isWide) {
+                                listOf(ListDetailSceneStrategy<PackageRoute>())
+                            } else {
+                                emptyList()
                             }
-                        },
-                        entryProvider = entryProvider {
+                        }
 
-                            entry<PackageRoute.Catalog> {
+                        NavDisplay(
+                            backStack = backStack,
+                            sceneStrategies = sceneStrategies,
+                            onBack = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                }
+                            },
+                            entryProvider = entryProvider {
+
+                            entry<PackageRoute.Catalog>(
+                                metadata = mapOf(
+                                    ListDetailSceneStrategy.PANE_KEY to
+                                            ListDetailSceneStrategy.LIST_PANE
+                                )
+                            ) {
                                 val currentState by catalogViewModel.state.collectAsStateWithLifecycle()
                                 val currentQuery by catalogViewModel.searchQuery.collectAsStateWithLifecycle()
 
@@ -193,7 +211,12 @@ fun App(
                                 )
                             }
 
-                            entry<PackageRoute.Details> { route ->
+                            entry<PackageRoute.Details>(
+                                metadata = mapOf(
+                                    ListDetailSceneStrategy.PANE_KEY to
+                                            ListDetailSceneStrategy.DETAIL_PANE
+                                )
+                            ) { route ->
                                 val currentState by catalogViewModel.state.collectAsStateWithLifecycle()
                                 val favoriteNames by catalogViewModel.favoriteNames.collectAsStateWithLifecycle()
                                 val detailViewModel: DetailViewModel = viewModel(
@@ -232,6 +255,7 @@ fun App(
                             }
                         }
                     )
+                    }
                 }
             }
         }
@@ -268,6 +292,8 @@ private fun availableDependencies(state: CatalogUiState): Set<String> =
         ?.map { it.name }
         ?.toSet()
         .orEmpty()
+
+private val WIDE_LAYOUT_MIN_WIDTH = 840.dp
 
 @Composable
 private fun SettingsBar(
