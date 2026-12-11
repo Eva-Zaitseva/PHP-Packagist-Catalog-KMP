@@ -2,6 +2,8 @@ package com.example.packagist.presentation.catalog
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.packagist.core.storage.KeyValueStorage
+import com.example.packagist.core.storage.StorageKeys
 import com.example.packagist.core.suspendRunCatching
 import com.example.packagist.domain.repository.PackageRepository
 import com.example.packagist.presentation.model.PackageUiModel
@@ -15,12 +17,16 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.serialization.json.Json
 
 class CatalogViewModel(
-    private val packageRepository: PackageRepository
+    private val packageRepository: PackageRepository,
+    private val storage: KeyValueStorage
 ) : ViewModel() {
 
-    private val favorites = MutableStateFlow<Set<String>>(emptySet())
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private val favorites = MutableStateFlow(loadFavorites().map { it.name }.toSet())
     private val loadMoreMutex = Mutex()
     private val nextPage = MutableStateFlow(FIRST_PAGE)
     private val hasMore = MutableStateFlow(true)
@@ -31,7 +37,7 @@ class CatalogViewModel(
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val _favoriteItems = MutableStateFlow<List<PackageUiModel>>(emptyList())
+    private val _favoriteItems = MutableStateFlow(loadFavorites())
     val favoriteItems: StateFlow<List<PackageUiModel>> = _favoriteItems.asStateFlow()
 
     val favoriteNames: StateFlow<Set<String>> = favorites.asStateFlow()
@@ -110,6 +116,22 @@ class CatalogViewModel(
         } else {
             favorites.value = current + packageInfo.name
             _favoriteItems.value = _favoriteItems.value + packageInfo
+        }
+        saveFavorites()
+    }
+
+    private fun loadFavorites(): List<PackageUiModel> =
+        runCatching {
+            storage.getString(StorageKeys.FAVORITES)
+                ?.let { json.decodeFromString<List<PackageUiModel>>(it) }
+        }.getOrNull().orEmpty()
+
+    private fun saveFavorites() {
+        runCatching {
+            storage.putString(
+                StorageKeys.FAVORITES,
+                json.encodeToString(_favoriteItems.value)
+            )
         }
     }
 

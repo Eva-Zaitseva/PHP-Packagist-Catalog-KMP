@@ -28,6 +28,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import com.example.packagist.core.storage.KeyValueStorage
+import com.example.packagist.core.storage.StorageKeys
+import com.example.packagist.core.storage.createKeyValueStorage
 import com.example.packagist.data.remote.PackagistApi
 import com.example.packagist.data.remote.PackagistPackageDataSource
 import com.example.packagist.data.repository.DefaultPackageRepository
@@ -81,11 +84,12 @@ fun App(
 ) {
     val systemLocale = LocalAppLocale.current
 
+    val storage = remember { createKeyValueStorage() }
     val packageRepository = remember { createPackageRepository() }
 
     val catalogViewModel: CatalogViewModel = viewModel(
         factory = viewModelFactory {
-            initializer { CatalogViewModel(packageRepository) }
+            initializer { CatalogViewModel(packageRepository, storage) }
         }
     )
 
@@ -95,10 +99,12 @@ fun App(
         )
     }
 
-    var themeMode by remember { mutableStateOf(ThemeMode.SYSTEM) }
+    var themeMode by remember {
+        mutableStateOf(readThemeMode(storage))
+    }
 
     var appLanguage by remember {
-        mutableStateOf(AppLanguage.fromSystemLocale(systemLocale))
+        mutableStateOf(readAppLanguage(storage, systemLocale))
     }
 
     browserHistory(backStack)
@@ -125,12 +131,14 @@ fun App(
                             ThemeMode.LIGHT -> ThemeMode.DARK
                             ThemeMode.DARK -> ThemeMode.SYSTEM
                         }
+                        saveThemeMode(storage, themeMode)
                     },
                     onLanguageClick = {
                         appLanguage = when (appLanguage) {
                             AppLanguage.RUSSIAN -> AppLanguage.ENGLISH
                             AppLanguage.ENGLISH -> AppLanguage.RUSSIAN
                         }
+                        saveAppLanguage(storage, appLanguage)
                     }
                 )
 
@@ -233,6 +241,25 @@ fun App(
 private fun createPackageRepository(): PackageRepository {
     val api = PackagistApi(PackagistApi.client())
     return DefaultPackageRepository(PackagistPackageDataSource(api))
+}
+
+private fun readThemeMode(storage: KeyValueStorage): ThemeMode =
+    runCatching {
+        storage.getString(StorageKeys.THEME)?.let { ThemeMode.valueOf(it) }
+    }.getOrNull() ?: ThemeMode.SYSTEM
+
+private fun saveThemeMode(storage: KeyValueStorage, themeMode: ThemeMode) {
+    runCatching { storage.putString(StorageKeys.THEME, themeMode.name) }
+}
+
+private fun readAppLanguage(storage: KeyValueStorage, systemLocale: String): AppLanguage =
+    runCatching {
+        storage.getString(StorageKeys.LANGUAGE)
+            ?.let { saved -> AppLanguage.entries.firstOrNull { it.localeTag == saved } }
+    }.getOrNull() ?: AppLanguage.fromSystemLocale(systemLocale)
+
+private fun saveAppLanguage(storage: KeyValueStorage, language: AppLanguage) {
+    runCatching { storage.putString(StorageKeys.LANGUAGE, language.localeTag) }
 }
 
 private fun availableDependencies(state: CatalogUiState): Set<String> =

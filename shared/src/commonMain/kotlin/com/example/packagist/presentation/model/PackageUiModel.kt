@@ -1,7 +1,9 @@
 package com.example.packagist.presentation.model
 
 import com.example.packagist.model.PhpPackage
+import kotlinx.serialization.Serializable
 
+@Serializable
 data class PackageUiModel(
     val name: String,
     val description: String,
