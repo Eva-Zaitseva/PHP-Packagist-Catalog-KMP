@@ -54,11 +54,13 @@ class CatalogViewModel(
 
     private fun restoreCache() {
         val cached = readCache() ?: return
+        hasMore.value = cached.items.size < cached.total
+        nextPage.value = FIRST_PAGE + 1
         _state.value = CatalogUiState.Success(
             query = cached.query,
             items = cached.items,
             total = cached.total,
-            hasMore = true,
+            hasMore = hasMore.value,
             isFromCache = true,
             favoritePackageNames = favorites.value
         )
