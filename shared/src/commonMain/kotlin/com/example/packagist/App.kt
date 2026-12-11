@@ -14,26 +14,32 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import com.example.packagist.data.remote.PackagistApi
+import com.example.packagist.data.remote.PackagistPackageDataSource
 import com.example.packagist.data.repository.DefaultPackageRepository
-import com.example.packagist.data.repository.MockPackageDataSource
+import com.example.packagist.domain.repository.PackageRepository
 import com.example.packagist.environment.AppEnvironment
 import com.example.packagist.environment.LocalAppLocale
 import com.example.packagist.presentation.catalog.CatalogScreen
+import com.example.packagist.presentation.catalog.CatalogUiState
 import com.example.packagist.presentation.catalog.CatalogViewModel
 import com.example.packagist.presentation.detail.DetailScreen
+import com.example.packagist.presentation.detail.DetailUiState
+import com.example.packagist.presentation.detail.DetailViewModel
 import com.example.packagist.presentation.favorites.FavoritesScreen
 import com.example.packagist.presentation.navigation.PackageRoute
 import com.example.packagist.presentation.theme.AppTheme
@@ -73,24 +79,15 @@ private enum class AppLanguage(val localeTag: String) {
 fun App(
     browserHistory: @Composable (SnapshotStateList<PackageRoute>) -> Unit = {}
 ) {
-    // Определяем системную локаль до применения локали самого приложения.
     val systemLocale = LocalAppLocale.current
 
-    val packageRepository = remember {
-        DefaultPackageRepository(
-            MockPackageDataSource()
-        )
-    }
+    val packageRepository = remember { createPackageRepository() }
 
     val catalogViewModel: CatalogViewModel = viewModel(
         factory = viewModelFactory {
-            initializer {
-                CatalogViewModel(packageRepository)
-            }
+            initializer { CatalogViewModel(packageRepository) }
         }
     )
-
-    val uiState = catalogViewModel.uiState
 
     val backStack = remember {
         mutableStateListOf<PackageRoute>(
@@ -98,25 +95,13 @@ fun App(
         )
     }
 
-    var themeMode by remember {
-        mutableStateOf(ThemeMode.SYSTEM)
-    }
+    var themeMode by remember { mutableStateOf(ThemeMode.SYSTEM) }
 
-    // При первом запуске используем язык системных настроек.
-    // После этого пользователь может переключать его вручную.
     var appLanguage by remember {
-        mutableStateOf(
-            AppLanguage.fromSystemLocale(systemLocale)
-        )
+        mutableStateOf(AppLanguage.fromSystemLocale(systemLocale))
     }
 
     browserHistory(backStack)
-
-    val availableDependencies = remember {
-        packageRepository.getPackages()
-            .map { it.name }
-            .toSet()
-    }
 
     val darkTheme = when (themeMode) {
         ThemeMode.SYSTEM -> null
@@ -124,12 +109,8 @@ fun App(
         ThemeMode.DARK -> true
     }
 
-    AppEnvironment(
-        locale = appLanguage.localeTag
-    ) {
-        AppTheme(
-            darkTheme = darkTheme
-        ) {
+    AppEnvironment(locale = appLanguage.localeTag) {
+        AppTheme(darkTheme = darkTheme) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -153,9 +134,7 @@ fun App(
                     }
                 )
 
-                Box(
-                    modifier = Modifier.weight(1f)
-                ) {
+                Box(modifier = Modifier.weight(1f)) {
                     NavDisplay(
                         backStack = backStack,
                         onBack = {
@@ -166,73 +145,82 @@ fun App(
                         entryProvider = entryProvider {
 
                             entry<PackageRoute.Catalog> {
+                                val currentState by catalogViewModel.state.collectAsStateWithLifecycle()
+                                val currentQuery by catalogViewModel.searchQuery.collectAsStateWithLifecycle()
+
                                 CatalogScreen(
-                                    uiState = uiState,
-                                    onSearchQueryChange =
-                                        catalogViewModel::onSearchQueryChange,
-                                    onPackageClick = { phpPackage ->
+                                    state = currentState,
+                                    searchQuery = currentQuery,
+                                    onSearchQueryChange = catalogViewModel::onSearchQueryChange,
+                                    onPackageClick = { packageInfo ->
                                         backStack.add(
-                                            PackageRoute.Details(
-                                                packageName = phpPackage.name
-                                            )
+                                            PackageRoute.Details(packageName = packageInfo.name)
                                         )
                                     },
-                                    onFavoriteClick =
-                                        catalogViewModel::onFavoriteClick,
+                                    onFavoriteClick = catalogViewModel::onFavoriteClick,
                                     onFavoritesClick = {
                                         backStack.add(PackageRoute.Favorites)
-                                    }
+                                    },
+                                    onLoadMore = catalogViewModel::loadMore,
+                                    onRetry = catalogViewModel::retry
                                 )
                             }
 
                             entry<PackageRoute.Favorites> {
+                                val favoriteItems by catalogViewModel.favoriteItems.collectAsStateWithLifecycle()
+
                                 FavoritesScreen(
-                                    favoritePackages = uiState.favoritePackages,
+                                    favoritePackages = favoriteItems,
                                     onBackClick = {
                                         if (backStack.size > 1) {
                                             backStack.removeAt(backStack.lastIndex)
                                         }
                                     },
-                                    onPackageClick = { phpPackage ->
+                                    onPackageClick = { packageInfo ->
                                         backStack.add(
-                                            PackageRoute.Details(
-                                                packageName = phpPackage.name
-                                            )
+                                            PackageRoute.Details(packageName = packageInfo.name)
                                         )
                                     },
-                                    onFavoriteClick =
-                                        catalogViewModel::onFavoriteClick
+                                    onFavoriteClick = catalogViewModel::onFavoriteClick
                                 )
                             }
 
                             entry<PackageRoute.Details> { route ->
-                                val phpPackage =
-                                    packageRepository.getPackage(route.packageName)
-
-                                if (phpPackage != null) {
-                                    DetailScreen(
-                                        phpPackage = phpPackage,
-                                        availableDependencies = availableDependencies,
-                                        isFavorite = uiState.isFavorite(phpPackage.name),
-                                        onBackClick = {
-                                            if (backStack.size > 1) {
-                                                backStack.removeAt(backStack.lastIndex)
-                                            }
-                                        },
-                                        onFavoriteClick = {
-                                            catalogViewModel.onFavoriteClick(
-                                                phpPackage.name
-                                            )
-                                        },
-                                        onDependencyClick = { dependencyName ->
-                                            backStack.add(
-                                                PackageRoute.Details(
-                                                    packageName = dependencyName
-                                                )
-                                            )
+                                val currentState by catalogViewModel.state.collectAsStateWithLifecycle()
+                                val favoriteNames by catalogViewModel.favoriteNames.collectAsStateWithLifecycle()
+                                val detailViewModel: DetailViewModel = viewModel(
+                                    key = route.packageName,
+                                    factory = viewModelFactory {
+                                        initializer {
+                                            DetailViewModel(packageRepository, route.packageName)
                                         }
-                                    )
-                                }
+                                    }
+                                )
+                                val detailState by detailViewModel.state.collectAsStateWithLifecycle()
+
+                                DetailScreen(
+                                    state = detailState,
+                                    isFavorite = route.packageName in favoriteNames,
+                                    availableDependencies = availableDependencies(currentState),
+                                    onBackClick = {
+                                        if (backStack.size > 1) {
+                                            backStack.removeAt(backStack.lastIndex)
+                                        }
+                                    },
+                                    onFavoriteClick = {
+                                        val packageInfo = (detailState as? DetailUiState.Success)
+                                            ?.packageInfo
+                                        if (packageInfo != null) {
+                                            catalogViewModel.onFavoriteClick(packageInfo)
+                                        }
+                                    },
+                                    onDependencyClick = { dependencyName ->
+                                        backStack.add(
+                                            PackageRoute.Details(packageName = dependencyName)
+                                        )
+                                    },
+                                    onRetry = detailViewModel::load
+                                )
                             }
                         }
                     )
@@ -241,6 +229,18 @@ fun App(
         }
     }
 }
+
+private fun createPackageRepository(): PackageRepository {
+    val api = PackagistApi(PackagistApi.client())
+    return DefaultPackageRepository(PackagistPackageDataSource(api))
+}
+
+private fun availableDependencies(state: CatalogUiState): Set<String> =
+    (state as? CatalogUiState.Success)
+        ?.items
+        ?.map { it.name }
+        ?.toSet()
+        .orEmpty()
 
 @Composable
 private fun SettingsBar(

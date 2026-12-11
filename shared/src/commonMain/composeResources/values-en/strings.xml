@@ -7,6 +7,7 @@
     <string name="search_hint">For example, laravel</string>
     <string name="package_count">Packages found: %1$d</string>
     <string name="nothing_found">Nothing found</string>
+    <string name="retry">Retry</string>
 
     <string name="version">Version: %1$s</string>
     <string name="downloads">Downloads: %1$s</string>
@@ -24,6 +25,8 @@
     <string name="no_dependencies">This package has no listed dependencies.</string>
     <string name="open_package">Open package</string>
     <string name="package_not_found">Not in the test catalog</string>
+    <string name="package_details_not_found">Package not found</string>
+    <string name="load_error">Failed to load data. Check your connection and try again.</string>
 
     <string name="theme_setting">Theme</string>
     <string name="theme_system">System</string>

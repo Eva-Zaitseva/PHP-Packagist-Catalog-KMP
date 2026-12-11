@@ -2,25 +2,29 @@
 
 Кроссплатформенное приложение (Compose Multiplatform): каталог пакетов PHP из [Packagist](https://packagist.org).
 
-**Предметная область:** каталог PHP-пакетов. Список пакетов с описанием, версией, количеством загрузок и звёзд; поиск по названию; избранное; экран детали пакета со списком зависимостей (`require`) и переходом по зависимостям в другой пакет.
+**Предметная область:** каталог PHP-пакетов. Список пакетов с описанием и статистикой; поиск по названию; постраничная загрузка; избранное; экран детали пакета со списком зависимостей (`require`) и переходом по зависимостям в другой пакет.
 
-**Данные (В1):** моки — 23 записи в форме API Packagist (`packagist.org/search.json`: `name`, `description`, `version`, `downloads`, `stars`, `require`), чтобы в В2 заменить моки сетью без переписывания экранов.
+**Данные:** живой API Packagist.
+
+- список и поиск — `https://packagist.org/search.json?q=…&page=…&per_page=20`
+- популярные пакеты (пустой запрос) — `https://packagist.org/explore/popular.json?page=…&per_page=20`
+- деталь пакета — `https://packagist.org/packages/{vendor}/{name}.json`
 
 ## Структура
 
-- `shared` — общий модуль: модель/репозиторий/моки (`domain`, `data`), экраны и ViewModel (`presentation`), тема из токенов (`presentation/theme`), строки `ru`/`en` в compose-ресурсах с переключением языка в рантайме.
+- `shared` — общий модуль: `domain` (модели и интерфейсы), `data` (Ktor-клиент, DTO, мапперы, источник данных), `presentation` (экраны, ViewModel, тема, ресурсы `ru`/`en`).
 - `androidApp` — Android-приложение.
-- `webApp` — веб-приложение (JS и WasmJS), поддержана история браузера.
+- `desktopApp` — десктопное приложение (JVM).
+- `webApp` — веб-приложение (JS и WasmJS), с историей браузера.
+
+HTTP-движок выбирается под таргет через `expect`/`actual`: OkHttp на Android, CIO на JVM, JS-движок на web.
 
 ## Запуск
 
 - Android: `./gradlew :androidApp:assembleDebug`
+- Desktop: `./gradlew :desktopApp:run`
 - Web (Wasm): `./gradlew :webApp:wasmJsBrowserDevelopmentRun`
 - Web (JS): `./gradlew :webApp:jsBrowserDevelopmentRun`
-
-## Тесты
-
-- `./gradlew :shared:testAndroidHostTest`
 
 ## Тема и язык
 
