@@ -8,6 +8,9 @@
     <string name="package_count">Найдено пакетов: %1$d</string>
     <string name="nothing_found">Ничего не найдено</string>
     <string name="retry">Повторить</string>
+    <string name="cached_data">Показаны сохранённые данные</string>
+    <string name="refresh_failed">Не удалось обновить данные</string>
+    <string name="select_package">Выберите пакет</string>
 
     <string name="version">Версия: %1$s</string>
     <string name="downloads">Загрузки: %1$s</string>

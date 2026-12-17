@@ -2,6 +2,8 @@ package com.example.packagist.presentation.catalog
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.packagist.core.storage.KeyValueStorage
+import com.example.packagist.core.storage.StorageKeys
 import com.example.packagist.core.suspendRunCatching
 import com.example.packagist.domain.repository.PackageRepository
 import com.example.packagist.presentation.model.PackageUiModel
@@ -15,12 +17,16 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.serialization.json.Json
 
 class CatalogViewModel(
-    private val packageRepository: PackageRepository
+    private val packageRepository: PackageRepository,
+    private val storage: KeyValueStorage
 ) : ViewModel() {
 
-    private val favorites = MutableStateFlow<Set<String>>(emptySet())
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private val favorites = MutableStateFlow(loadFavorites().map { it.name }.toSet())
     private val loadMoreMutex = Mutex()
     private val nextPage = MutableStateFlow(FIRST_PAGE)
     private val hasMore = MutableStateFlow(true)
@@ -31,18 +37,33 @@ class CatalogViewModel(
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val _favoriteItems = MutableStateFlow<List<PackageUiModel>>(emptyList())
+    private val _favoriteItems = MutableStateFlow(loadFavorites())
     val favoriteItems: StateFlow<List<PackageUiModel>> = _favoriteItems.asStateFlow()
 
     val favoriteNames: StateFlow<Set<String>> = favorites.asStateFlow()
 
     init {
+        restoreCache()
         observeSearch()
         viewModelScope.launch {
             favorites.collect { names ->
                 updateSuccess { it.copy(favoritePackageNames = names) }
             }
         }
+    }
+
+    private fun restoreCache() {
+        val cached = readCache() ?: return
+        hasMore.value = cached.items.size < cached.total
+        nextPage.value = FIRST_PAGE + 1
+        _state.value = CatalogUiState.Success(
+            query = cached.query,
+            items = cached.items,
+            total = cached.total,
+            hasMore = hasMore.value,
+            isFromCache = true,
+            favoritePackageNames = favorites.value
+        )
     }
 
     @OptIn(FlowPreview::class)
@@ -111,6 +132,38 @@ class CatalogViewModel(
             favorites.value = current + packageInfo.name
             _favoriteItems.value = _favoriteItems.value + packageInfo
         }
+        saveFavorites()
+    }
+
+    private fun loadFavorites(): List<PackageUiModel> =
+        runCatching {
+            storage.getString(StorageKeys.FAVORITES)
+                ?.let { json.decodeFromString<List<PackageUiModel>>(it) }
+        }.getOrNull().orEmpty()
+
+    private fun saveFavorites() {
+        runCatching {
+            storage.putString(
+                StorageKeys.FAVORITES,
+                json.encodeToString(_favoriteItems.value)
+            )
+        }
+    }
+
+    private fun readCache(): CatalogCache? =
+        runCatching {
+            storage.getString(StorageKeys.CATALOG_CACHE)
+                ?.let { json.decodeFromString<CatalogCache>(it) }
+                ?.takeIf { it.items.isNotEmpty() }
+        }.getOrNull()
+
+    private fun saveCache(query: String, items: List<PackageUiModel>, total: Int) {
+        runCatching {
+            storage.putString(
+                StorageKeys.CATALOG_CACHE,
+                json.encodeToString(CatalogCache(query, items, total))
+            )
+        }
     }
 
     private fun updateSuccess(transform: (CatalogUiState.Success) -> CatalogUiState.Success) {
@@ -119,21 +172,30 @@ class CatalogViewModel(
     }
 
     private suspend fun loadFirstPage(value: String) {
-        _state.value = CatalogUiState.Loading
+        val cached = (_state.value as? CatalogUiState.Success)?.takeIf { it.query == value }
+        if (cached == null) {
+            _state.value = CatalogUiState.Loading
+        }
+
         suspendRunCatching { packageRepository.loadPage(value, FIRST_PAGE) }
             .onSuccess { packagePage ->
                 nextPage.value = FIRST_PAGE + 1
                 hasMore.value = packagePage.items.isNotEmpty()
+
+                val items = packagePage.items.map { packageInfo -> packageInfo.toUiModel() }
+                saveCache(value, items, packagePage.total)
+
                 _state.value = CatalogUiState.Success(
                     query = value,
-                    items = packagePage.items.map { packageInfo -> packageInfo.toUiModel() },
+                    items = items,
                     total = packagePage.total,
                     hasMore = hasMore.value,
                     favoritePackageNames = favorites.value
                 )
             }
             .onFailure {
-                _state.value = CatalogUiState.Error
+                val sameQuery = (_state.value as? CatalogUiState.Success)?.takeIf { it.query == value }
+                _state.value = sameQuery?.copy(hasError = true) ?: CatalogUiState.Error
             }
     }
 

@@ -4,6 +4,7 @@ package com.example.packagist
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +29,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import com.example.packagist.core.storage.KeyValueStorage
+import com.example.packagist.core.storage.StorageKeys
+import com.example.packagist.core.storage.createKeyValueStorage
 import com.example.packagist.data.remote.PackagistApi
 import com.example.packagist.data.remote.PackagistPackageDataSource
 import com.example.packagist.data.repository.DefaultPackageRepository
@@ -41,6 +45,7 @@ import com.example.packagist.presentation.detail.DetailScreen
 import com.example.packagist.presentation.detail.DetailUiState
 import com.example.packagist.presentation.detail.DetailViewModel
 import com.example.packagist.presentation.favorites.FavoritesScreen
+import com.example.packagist.presentation.navigation.ListDetailSceneStrategy
 import com.example.packagist.presentation.navigation.PackageRoute
 import com.example.packagist.presentation.theme.AppTheme
 import com.example.packagist.resources.Res
@@ -81,11 +86,12 @@ fun App(
 ) {
     val systemLocale = LocalAppLocale.current
 
+    val storage = remember { createKeyValueStorage() }
     val packageRepository = remember { createPackageRepository() }
 
     val catalogViewModel: CatalogViewModel = viewModel(
         factory = viewModelFactory {
-            initializer { CatalogViewModel(packageRepository) }
+            initializer { CatalogViewModel(packageRepository, storage) }
         }
     )
 
@@ -95,10 +101,12 @@ fun App(
         )
     }
 
-    var themeMode by remember { mutableStateOf(ThemeMode.SYSTEM) }
+    var themeMode by remember {
+        mutableStateOf(readThemeMode(storage))
+    }
 
     var appLanguage by remember {
-        mutableStateOf(AppLanguage.fromSystemLocale(systemLocale))
+        mutableStateOf(readAppLanguage(storage, systemLocale))
     }
 
     browserHistory(backStack)
@@ -125,26 +133,44 @@ fun App(
                             ThemeMode.LIGHT -> ThemeMode.DARK
                             ThemeMode.DARK -> ThemeMode.SYSTEM
                         }
+                        saveThemeMode(storage, themeMode)
                     },
                     onLanguageClick = {
                         appLanguage = when (appLanguage) {
                             AppLanguage.RUSSIAN -> AppLanguage.ENGLISH
                             AppLanguage.ENGLISH -> AppLanguage.RUSSIAN
                         }
+                        saveAppLanguage(storage, appLanguage)
                     }
                 )
 
                 Box(modifier = Modifier.weight(1f)) {
-                    NavDisplay(
-                        backStack = backStack,
-                        onBack = {
-                            if (backStack.size > 1) {
-                                backStack.removeAt(backStack.lastIndex)
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                        val isWide = maxWidth >= WIDE_LAYOUT_MIN_WIDTH
+                        val sceneStrategies = remember(isWide) {
+                            if (isWide) {
+                                listOf(ListDetailSceneStrategy<PackageRoute>())
+                            } else {
+                                emptyList()
                             }
-                        },
-                        entryProvider = entryProvider {
+                        }
 
-                            entry<PackageRoute.Catalog> {
+                        NavDisplay(
+                            backStack = backStack,
+                            sceneStrategies = sceneStrategies,
+                            onBack = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                }
+                            },
+                            entryProvider = entryProvider {
+
+                            entry<PackageRoute.Catalog>(
+                                metadata = mapOf(
+                                    ListDetailSceneStrategy.PANE_KEY to
+                                            ListDetailSceneStrategy.LIST_PANE
+                                )
+                            ) {
                                 val currentState by catalogViewModel.state.collectAsStateWithLifecycle()
                                 val currentQuery by catalogViewModel.searchQuery.collectAsStateWithLifecycle()
 
@@ -185,7 +211,12 @@ fun App(
                                 )
                             }
 
-                            entry<PackageRoute.Details> { route ->
+                            entry<PackageRoute.Details>(
+                                metadata = mapOf(
+                                    ListDetailSceneStrategy.PANE_KEY to
+                                            ListDetailSceneStrategy.DETAIL_PANE
+                                )
+                            ) { route ->
                                 val currentState by catalogViewModel.state.collectAsStateWithLifecycle()
                                 val favoriteNames by catalogViewModel.favoriteNames.collectAsStateWithLifecycle()
                                 val detailViewModel: DetailViewModel = viewModel(
@@ -224,6 +255,7 @@ fun App(
                             }
                         }
                     )
+                    }
                 }
             }
         }
@@ -235,12 +267,33 @@ private fun createPackageRepository(): PackageRepository {
     return DefaultPackageRepository(PackagistPackageDataSource(api))
 }
 
+private fun readThemeMode(storage: KeyValueStorage): ThemeMode =
+    runCatching {
+        storage.getString(StorageKeys.THEME)?.let { ThemeMode.valueOf(it) }
+    }.getOrNull() ?: ThemeMode.SYSTEM
+
+private fun saveThemeMode(storage: KeyValueStorage, themeMode: ThemeMode) {
+    runCatching { storage.putString(StorageKeys.THEME, themeMode.name) }
+}
+
+private fun readAppLanguage(storage: KeyValueStorage, systemLocale: String): AppLanguage =
+    runCatching {
+        storage.getString(StorageKeys.LANGUAGE)
+            ?.let { saved -> AppLanguage.entries.firstOrNull { it.localeTag == saved } }
+    }.getOrNull() ?: AppLanguage.fromSystemLocale(systemLocale)
+
+private fun saveAppLanguage(storage: KeyValueStorage, language: AppLanguage) {
+    runCatching { storage.putString(StorageKeys.LANGUAGE, language.localeTag) }
+}
+
 private fun availableDependencies(state: CatalogUiState): Set<String> =
     (state as? CatalogUiState.Success)
         ?.items
         ?.map { it.name }
         ?.toSet()
         .orEmpty()
+
+private val WIDE_LAYOUT_MIN_WIDTH = 840.dp
 
 @Composable
 private fun SettingsBar(

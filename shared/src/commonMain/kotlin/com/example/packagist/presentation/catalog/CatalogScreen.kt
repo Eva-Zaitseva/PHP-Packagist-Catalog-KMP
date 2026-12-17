@@ -31,10 +31,12 @@ import com.example.packagist.presentation.components.PackageCard
 import com.example.packagist.presentation.model.PackageUiModel
 import com.example.packagist.resources.Res
 import com.example.packagist.resources.catalog_title
+import com.example.packagist.resources.cached_data
 import com.example.packagist.resources.favorites
 import com.example.packagist.resources.load_error
 import com.example.packagist.resources.nothing_found
 import com.example.packagist.resources.package_count
+import com.example.packagist.resources.refresh_failed
 import com.example.packagist.resources.retry
 import com.example.packagist.resources.search_hint
 import com.example.packagist.resources.search_packages
@@ -156,6 +158,22 @@ private fun SuccessContent(
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onBackground
     )
+
+    if (state.isFromCache) {
+        Text(
+            text = stringResource(Res.string.cached_data),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
+    if (state.hasError) {
+        Text(
+            text = stringResource(Res.string.refresh_failed),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 
     Spacer(modifier = Modifier.height(8.dp))
 
